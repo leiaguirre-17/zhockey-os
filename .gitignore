@@ -1,0 +1,13 @@
+dist/
+*.json
+*.jsonl
+*.csv
+*.xlsx
+*.zip
+*.sql
+*.key
+*.pem
+*.log
+.env*
+*backup*
+*export*
