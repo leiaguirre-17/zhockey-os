@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Leila OS">
+  <title>Leila OS</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><b>L</b><span>Leila OS<small>Semana · Actividades · Fechas · Salidas</small></span></div>
+  <div class="row"><button class="ghost" onclick="backupDlg.showModal()">Backup</button><button onclick="openTask()">+ Actividad</button></div>
+</header>
+
+<main>
+  <section id="home" class="view on"></section>
+  <section id="week" class="view"></section>
+  <section id="tasks" class="view"></section>
+  <section id="dates" class="view"></section>
+  <section id="outings" class="view"></section>
+</main>
+
+<nav>
+  <button class="on" data-v="home">⌂<small>Inicio</small></button>
+  <button data-v="week">▣<small>Semana</small></button>
+  <button data-v="tasks">✓<small>Actividades</small></button>
+  <button data-v="dates">◷<small>Fechas</small></button>
+  <button data-v="outings">↗<small>Salidas</small></button>
+</nav>
+
+<div id="toast"></div>
+
+<dialog id="taskDlg">
+<form method="dialog">
+  <h2>Actividad</h2>
+  <input type="hidden" id="tid">
+  <div class="form">
+    <label class="full">Qué hay que hacer<input id="ttitle" placeholder="Ej: devolver proyector"></label>
+    <label>Categoría
+      <select id="tcat">
+        <option>Personal</option><option>Casa</option><option>Salud</option><option>UBA</option>
+        <option>Trámites</option><option>Compras</option><option>Deporte</option><option>Z-Hockey</option>
+      </select>
+    </label>
+    <label>Prioridad
+      <select id="tprio"><option value="1">Alta</option><option value="2" selected>Normal</option><option value="3">Baja</option></select>
+    </label>
+    <label>Día<input id="tdate" type="date"></label>
+    <label>Contexto
+      <select id="tcontext">
+        <option value="">Sin contexto</option><option value="auto">Auto</option><option value="afuera">Afuera</option>
+        <option value="casa">Casa</option><option value="compu">Computadora</option><option value="telefono">Teléfono</option>
+      </select>
+    </label>
+    <label>Zona / lugar<input id="tzone" placeholder="Ej: Once, San Martín"></label>
+    <label>Salida vinculada<select id="touting"><option value="">Ninguna</option></select></label>
+    <label class="full">Notas<textarea id="tnotes"></textarea></label>
+  </div>
+  <div class="actions"><button class="ghost" value="cancel">Cancelar</button><button type="button" onclick="saveTask()">Guardar</button></div>
+</form>
+</dialog>
+
+<dialog id="dateDlg">
+<form method="dialog">
+  <h2>Fecha importante</h2>
+  <input type="hidden" id="did">
+  <div class="form">
+    <label class="full">Qué pasa<input id="dtitle" placeholder="Ej: turno médico"></label>
+    <label>Tipo<select id="dtype"><option>Turno</option><option>Examen</option><option>Vencimiento</option><option>Evento</option><option>Otro</option></select></label>
+    <label>Fecha<input id="ddate" type="date"></label>
+    <label>Hora<input id="dtime" type="time"></label>
+    <label>Lugar<input id="dplace"></label>
+    <label class="full">Notas<textarea id="dnotes"></textarea></label>
+  </div>
+  <div class="actions"><button class="ghost" value="cancel">Cancelar</button><button type="button" onclick="saveDate()">Guardar</button></div>
+</form>
+</dialog>
+
+<dialog id="outingDlg">
+<form method="dialog">
+  <h2>Salida</h2>
+  <input type="hidden" id="oid">
+  <div class="form">
+    <label class="full">Nombre de la salida<input id="otitle" placeholder="Ej: vuelta Once + súper"></label>
+    <label>Día<input id="odate" type="date"></label>
+    <label>Transporte<select id="otransport"><option>Auto</option><option>A pie</option><option>Transporte público</option><option>Otro</option></select></label>
+    <label class="full">Notas<textarea id="onotes"></textarea></label>
+  </div>
+  <div class="actions"><button class="ghost" value="cancel">Cancelar</button><button type="button" onclick="saveOuting()">Guardar</button></div>
+</form>
+</dialog>
+
+<dialog id="backupDlg">
+<div class="box">
+  <h2>Backup privado</h2>
+  <p>Los datos quedan guardados en este dispositivo.</p>
+  <div class="actions">
+    <button onclick="exportData()">Exportar</button>
+    <label class="ghost file">Importar<input id="importFile" type="file" accept="application/json"></label>
+    <button class="ghost" onclick="backupDlg.close()">Cerrar</button>
+  </div>
+</div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
