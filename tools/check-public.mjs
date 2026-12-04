@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync, lstatSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
-const assets = ["app.js", "index.html", "style.css"];
+const names = ["app.js", "index.html", "style.css"];
+const sites = { "zhockey": "", "leila": "leila-os/" };
+const assets = Object.values(sites).flatMap(prefix => names.map(name => prefix+name));
 const config = [".gitignore", ".github/workflows/privacy.yml", "tools/check-public.mjs", "tools/public-assets.sha256", "PRIVACY.md"];
 const files = execFileSync("git", ["ls-files", "-z"], {encoding:"utf8"}).split("\0").filter(Boolean);
 const unexpected = files.filter(file => !assets.includes(file) && !config.includes(file));
@@ -22,6 +24,9 @@ for (let i=0; i<assets.length; i++) {
 if (process.argv.includes("--build")) {
   if (existsSync("dist")) throw new Error("Build requires a clean output directory.");
   mkdirSync("dist");
-  for (const [asset,bytes] of output) writeFileSync("dist/"+asset,bytes);
+  for (const [site,prefix] of Object.entries(sites)) {
+    mkdirSync("dist/"+site);
+    for (const name of names) writeFileSync("dist/"+site+"/"+name,output.get(prefix+name));
+  }
 }
 console.log("Public bundle verified.");

@@ -1,7 +1,7 @@
-# Privacidad de Z-Hockey OS
+# Privacidad de Z-Hockey OS y Leila OS
 
-- Este código se publica en internet. No guardar pedidos, nombres, talles, precios acordados, teléfonos, datos de pago ni backups reales en el repositorio, ni siquiera en migraciones o pruebas.
-- Los datos operativos quedan en el navegador de la usuaria. Mantener la misma URL y la clave de almacenamiento. Las copias se exportan y guardan en privado, no en Git.
-- Probar con datos inventados. Antes de cambiar la huella de un archivo, revisar el diff completo para asegurar que contiene sólo código y ejemplos ficticios. No regenerar huellas automáticamente al publicar.
-- El control falla si aparecen archivos no autorizados o cambia un archivo público sin que se actualice conscientemente su huella. Si el despliegue todavía publica desde la raíz, en Render configurar Build Command: `node tools/check-public.mjs --build`, y Publish Directory: `dist`. En GitHub, exigir el control de privacidad antes de integrar cambios cuando el plan lo permita.
-- No restaurar una versión que contenga datos operativos. Si se detecta una exposición, corregir el sitio publicado y restringir también el historial del repositorio.
+- Los dos sitios publican código. No agregar pedidos, nombres, teléfonos, datos de pago, respaldos personales ni datos operativos, ni siquiera como ejemplos, migraciones o datos de prueba.
+- Los registros se guardan en el navegador. No cambiar los dominios ni las claves de almacenamiento; exportar copias solamente a un destino privado.
+- `node tools/check-public.mjs --build` revisa los archivos rastreados y sus hashes. Si se cambia un archivo público, revisar el diff completo para verificar que no incluya datos reales antes de actualizar su hash. No regenerar hashes automáticamente al publicar.
+- En Render, configurar ese mismo comando en ambos servicios. Z-Hockey OS publica únicamente `dist/zhockey`; Leila OS publica únicamente `dist/leila`. Ambos ejecutan el comando desde la raíz del repositorio.
+- Exigir el control de privacidad antes de integrar cambios donde lo permita el plan. Si se detecta otra exposición, corregir la versión en vivo y restringir las copias históricas por separado.
