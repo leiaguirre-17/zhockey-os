@@ -1,12 +1,44 @@
-const STAGES=['Consulta','Diseño','Impresión','Corte','Confección','Terminación','Listo','Entregado'];const KEY='zhockeyOS_v2',seed={orders:[],workshops:[],stock:[],prices:[],misc:[],planner:[]};const $=id=>document.getElementById(id),fmt=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(+n||0),uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36).slice(-4),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let db;try{db=JSON.parse(localStorage.getItem(KEY))||structuredClone(seed)}catch{db=structuredClone(seed)}if(!Array.isArray(db.planner))db.planner=[];let selectedWorkshop='',weekOffset=0;const save=()=>{localStorage.setItem(KEY,JSON.stringify(db));render()},active=()=>db.orders.filter(o=>o.stage!=='Entregado'),debt=w=>(w.works||[]).filter(x=>!x.paid).reduce((s,x)=>s+x.qty*x.price,0);function flash(m){toast.textContent=m;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1200)}document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.v));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));scrollTo({top:0,behavior:'smooth'})});STAGES.forEach(s=>ostage.add(new Option(s,s)));
-// Legacy imports may lack line items. Never put real order defaults in this public client bundle.
-function migrateOrderItems(){let changed=false;for(const order of db.orders||[]){if(!Array.isArray(order.items)){order.items=[];changed=true}}if(changed)localStorage.setItem(KEY,JSON.stringify(db))}
+const STAGES=['Consulta','Diseño','Impresión','Corte','Confección','Terminación','Listo','Entregado'];const KEY='zhockeyOS_v2',seed={orders:[],workshops:[],stock:[],prices:[],misc:[],planner:[]};const $=id=>document.getElementById(id),fmt=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:0}).format(+n||0),uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36).slice(-4),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let db;try{const raw=localStorage.getItem(KEY);db=raw===null?structuredClone(seed):parseZhockeyBackup(raw)}catch{db=structuredClone(seed)}let selectedWorkshop='',weekOffset=0;const save=()=>{localStorage.setItem(KEY,JSON.stringify(db));render()},active=()=>db.orders.filter(o=>o.stage!=='Entregado'),debt=w=>(w.works||[]).filter(x=>!x.paid).reduce((s,x)=>s+x.qty*x.price,0);function flash(m){toast.textContent=m;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1200)}document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.v));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));scrollTo({top:0,behavior:'smooth'})});STAGES.forEach(s=>ostage.add(new Option(s,s)));
+// Validate and normalize a candidate without touching the live state or storage.
+function parseZhockeyBackup(raw){
+  const value=JSON.parse(raw);
+  const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  const row=x=>record(x)&&typeof x.id==='string'&&/^[A-Za-z0-9_-]+$/.test(x.id);
+  if(!record(value)||['tasks','dates','outings'].some(k=>Object.hasOwn(value,k)))throw new Error('wrong app');
+  for(const k of ['orders','workshops','stock','prices']){
+    if(!Array.isArray(value[k])||!value[k].every(row))throw new Error('invalid collection');
+  }
+  for(const k of ['misc','planner']){
+    if(!Object.hasOwn(value,k))value[k]=[];
+    if(!Array.isArray(value[k])||!value[k].every(row))throw new Error('invalid optional collection');
+  }
+  for(const order of value.orders){
+    if(!Object.hasOwn(order,'items'))order.items=[];
+    if(!Array.isArray(order.items)||!order.items.every(row))throw new Error('invalid order items');
+  }
+  for(const workshop of value.workshops){
+    if(!Object.hasOwn(workshop,'works'))workshop.works=[];
+    if(!Array.isArray(workshop.works)||!workshop.works.every(row))throw new Error('invalid workshop jobs');
+  }
+  return value;
+}
+function applyZhockeyBackup(next){
+  const old=db;
+  db=next;
+  try{
+    render();
+    localStorage.setItem(KEY,JSON.stringify(next));
+  }catch(error){
+    db=old;
+    try{render()}catch{}
+    throw error;
+  }
+}
 function orderItemSummary(o){return Array.isArray(o.items)&&o.items.length?o.items.map(i=>`${i.qty||0}× ${esc(i.name||'Prenda')}${i.size?' · '+esc(i.size):''}`).join('<br>'):esc(o.products||'')}
 function addOrderItemRow(item={}){const row=document.createElement('div');row.className='order-item-row';row.dataset.id=item.id||uid();row.innerHTML=`<input data-f="name" placeholder="Prenda" value="${esc(item.name||'')}"><input data-f="size" placeholder="Talle" value="${esc(item.size||'')}"><input data-f="qty" type="number" min="1" placeholder="Cant." value="${item.qty||1}"><input data-f="price" type="number" min="0" placeholder="Precio unit." value="${item.price||''}"><button type="button" class="ghost item-del">×</button>`;row.querySelectorAll('input').forEach(x=>x.addEventListener('input',recalcOrderItems));row.querySelector('.item-del').onclick=()=>{row.remove();recalcOrderItems()};orderItems.appendChild(row);recalcOrderItems()}
 function setOrderItems(items=[]){orderItems.innerHTML='';(items||[]).forEach(addOrderItemRow);if(!items?.length)addOrderItemRow();recalcOrderItems()}
 function collectOrderItems(){return [...orderItems.querySelectorAll('.order-item-row')].map(r=>({id:r.dataset.id||uid(),name:r.querySelector('[data-f="name"]').value.trim(),size:r.querySelector('[data-f="size"]').value.trim(),qty:+r.querySelector('[data-f="qty"]').value||0,price:+r.querySelector('[data-f="price"]').value||0})).filter(i=>i.name||i.size||i.qty||i.price)}
 function recalcOrderItems(){const items=collectOrderItems(),valid=items.filter(i=>i.name||i.qty),subtotal=valid.reduce((s,i)=>s+(i.qty||0)*(i.price||0),0),allPriced=valid.length>0&&valid.every(i=>i.qty>0&&i.price>0);if(window.orderItemsTotal)orderItemsTotal.textContent=valid.length?`Subtotal del detalle: ${fmt(subtotal)}${allPriced?' · total actualizado':' · faltan precios'}`:'Sin prendas detalladas';if(allPriced)ototal.value=subtotal}
-migrateOrderItems();
 function render(){renderHome();renderWeek();renderOrders();renderProduction();renderWorkshops();renderStock();renderPrices()}
 function renderHome(){const a=active(),collect=a.reduce((s,o)=>s+Math.max(0,(+o.total||0)-(+o.paid||0)),0),wd=db.workshops.reduce((s,w)=>s+debt(w),0),units=db.stock.reduce((s,x)=>s+(+x.qty||0),0),top=a.slice().sort((x,y)=>(x.priority||2)-(y.priority||2)).slice(0,3);home.innerHTML=`<div class="hero"><div><h1>¿Qué está pasando?</h1><p>La próxima acción del negocio, sin lista infinita.</p></div><button onclick="openOrder()">+ Nuevo pedido</button></div><div class="grid"><div class="card metric"><span class="small">Pedidos activos</span><b>${a.length}</b></div><div class="card metric"><span class="small">Por cobrar</span><b>${fmt(collect)}</b></div><div class="card metric"><span class="small">Debo a talleres</span><b>${fmt(wd)}</b></div><div class="card metric"><span class="small">Unidades stock</span><b>${units}</b></div></div><h2>En pista</h2><div class="today">${top.length?top.map(o=>`<div class="card"><span class="pill ${o.priority==1?'hot':''}">${o.priority==1?'URGENTE':o.priority==3?'BANCO':'ACTIVO'}</span><h3>${esc(o.client)}</h3><p class="muted">${esc(o.next||'Definir próxima acción')}</p><div class="space"><span class="small">${esc(o.stage)}</span><button class="ghost" onclick="editOrder('${o.id}')">Abrir</button></div></div>`).join(''):'<div class="card empty">Importá tu backup o cargá el primer pedido.</div>'}</div>`}
 
@@ -30,6 +62,28 @@ let editingPriceId=null;function renderPrices(){const g=(t,title)=>`<h2>${title}
 function openOrder(){orderForm.reset();oid.value='';ostage.value='Consulta';opriority.value='2';oplan.value='';setOrderItems([]);orderDlg.showModal()}function editOrder(id){const o=db.orders.find(x=>x.id===id);if(!o)return;oid.value=o.id;oclient.value=o.client||'';ophone.value=o.phone||'';oproducts.value=o.products||'';ototal.value=o.total||0;opaid.value=o.paid||0;ostage.value=o.stage||'Consulta';opriority.value=o.priority||2;onext.value=o.next||'';oplan.value='';odue.value=o.due||'';oowner.value=o.owner||'';onotes.value=o.notes||'';setOrderItems(o.items||[]);orderDlg.showModal()}function saveOrder(){const items=collectOrderItems();if(!oclient.value.trim()||(!oproducts.value.trim()&&!items.length))return flash('Falta cliente o producto');const summary=oproducts.value.trim()||items.map(i=>`${i.qty} ${i.name}`).join(' + '),o={id:oid.value||uid(),client:oclient.value.trim(),phone:ophone.value.trim(),products:summary,items,total:+ototal.value||0,paid:+opaid.value||0,stage:ostage.value,priority:+opriority.value||2,next:onext.value.trim(),due:odue.value,owner:oowner.value.trim(),notes:onotes.value.trim()},i=db.orders.findIndex(x=>x.id===o.id);i>=0?db.orders[i]=o:db.orders.push(o);if(oplan.value&&o.next){db.planner.push({id:uid(),title:o.next,date:oplan.value,orderId:o.id,notes:'',done:false})}orderDlg.close();save();flash('Pedido guardado')}function advance(id){const o=db.orders.find(x=>x.id===id),i=STAGES.indexOf(o.stage);o.stage=STAGES[Math.min(i+1,STAGES.length-1)];o.next=o.stage==='Entregado'?'':`Definir próxima acción en ${o.stage}`;save()}
 function addWorkshop(){if(!wname.value.trim())return flash('Falta nombre');db.workshops.push({id:uid(),name:wname.value.trim(),alias:walias.value.trim(),works:[]});wname.value='';walias.value='';workshopDlg.close();save()}function addWork(wid){const w=db.workshops.find(x=>x.id===wid),sel=$('wtariff'),q=+$('wqty').value||1;let name,price;if(sel.value==='custom'){name=prompt('Trabajo')||'Trabajo';price=+(prompt('Precio unitario')||0)}else{const p=db.prices.find(x=>x.id===sel.value);name=p?.name||'Trabajo';price=+p?.value||0}w.works.push({id:uid(),name,qty:q,price,paid:false});save()}function payWork(wid,id){const x=db.workshops.find(w=>w.id===wid)?.works.find(x=>x.id===id);if(x){x.paid=true;x.paidDate=new Date().toISOString().slice(0,10);save()}}
 function addStock(){if(!sproduct.value.trim())return flash('Falta producto');db.stock.push({id:uid(),product:sproduct.value.trim(),size:ssize.value.trim(),qty:+sqty.value||0,price:+sprice.value||0});stockDlg.close();save()}function adjustStock(id,d){const x=db.stock.find(x=>x.id===id);x.qty=Math.max(0,(+x.qty||0)+d);save()}function addPrice(){if(!pname.value.trim())return flash('Falta concepto');const p={id:editingPriceId||uid(),type:ptype.value,provider:pprovider.value.trim(),name:pname.value.trim(),value:+pvalue.value||0};if(editingPriceId){const i=db.prices.findIndex(x=>x.id===editingPriceId);if(i>=0)db.prices[i]=p}else db.prices.push(p);editingPriceId=null;priceDlg.close();save();flash('Precio guardado')}
-function exportData(){const a=document.createElement('a'),b=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});a.href=URL.createObjectURL(b);a.download='zhockey-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}importFile.onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{db=JSON.parse(r.result);if(!Array.isArray(db.planner))db.planner=[];migrateOrderItems();localStorage.setItem(KEY,JSON.stringify(db));backupDlg.close();render();flash('Backup importado')}catch{alert('Backup inválido')}};r.readAsText(f)};render();
+function exportData(){const a=document.createElement('a'),b=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});a.href=URL.createObjectURL(b);a.download='zhockey-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}importFile.onchange=e=>{
+  const input=e.target,f=input.files[0];
+  if(!f)return;
+  input.value='';
+  const reader=new FileReader();
+  reader.onerror=()=>alert('No se pudo leer el archivo. Tus datos no cambiaron.');
+  reader.onload=()=>{
+    let next;
+    try{next=parseZhockeyBackup(reader.result)}catch{
+      alert('Este archivo no es un backup válido de Z-Hockey OS. Tus datos no cambiaron.');
+      return;
+    }
+    if(!confirm('Backup de Z-Hockey OS: '+next.orders.length+' pedidos, '+next.workshops.length+' talleres y '+next.planner.length+' actividades. Importarlo reemplaza los datos de esta app. Si querés conservarlos, cancelá y exportá un backup primero. ¿Importar?'))return;
+    try{applyZhockeyBackup(next)}catch{
+      alert('No se pudo importar el backup. Tus datos no cambiaron.');
+      return;
+    }
+    backupDlg.close();
+    flash('Backup importado');
+  };
+  reader.readAsText(f);
+};
+render();
 
 priceDlg.addEventListener('close',()=>{editingPriceId=null});
