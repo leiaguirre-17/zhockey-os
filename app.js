@@ -62,7 +62,16 @@ let editingPriceId=null;function renderPrices(){const g=(t,title)=>`<h2>${title}
 function openOrder(){orderForm.reset();oid.value='';ostage.value='Consulta';opriority.value='2';oplan.value='';setOrderItems([]);orderDlg.showModal()}function editOrder(id){const o=db.orders.find(x=>x.id===id);if(!o)return;oid.value=o.id;oclient.value=o.client||'';ophone.value=o.phone||'';oproducts.value=o.products||'';ototal.value=o.total||0;opaid.value=o.paid||0;ostage.value=o.stage||'Consulta';opriority.value=o.priority||2;onext.value=o.next||'';oplan.value='';odue.value=o.due||'';oowner.value=o.owner||'';onotes.value=o.notes||'';setOrderItems(o.items||[]);orderDlg.showModal()}function saveOrder(){const items=collectOrderItems();if(!oclient.value.trim()||(!oproducts.value.trim()&&!items.length))return flash('Falta cliente o producto');const summary=oproducts.value.trim()||items.map(i=>`${i.qty} ${i.name}`).join(' + '),o={id:oid.value||uid(),client:oclient.value.trim(),phone:ophone.value.trim(),products:summary,items,total:+ototal.value||0,paid:+opaid.value||0,stage:ostage.value,priority:+opriority.value||2,next:onext.value.trim(),due:odue.value,owner:oowner.value.trim(),notes:onotes.value.trim()},i=db.orders.findIndex(x=>x.id===o.id);i>=0?db.orders[i]=o:db.orders.push(o);if(oplan.value&&o.next){db.planner.push({id:uid(),title:o.next,date:oplan.value,orderId:o.id,notes:'',done:false})}orderDlg.close();save();flash('Pedido guardado')}function advance(id){const o=db.orders.find(x=>x.id===id),i=STAGES.indexOf(o.stage);o.stage=STAGES[Math.min(i+1,STAGES.length-1)];o.next=o.stage==='Entregado'?'':`Definir próxima acción en ${o.stage}`;save()}
 function addWorkshop(){if(!wname.value.trim())return flash('Falta nombre');db.workshops.push({id:uid(),name:wname.value.trim(),alias:walias.value.trim(),works:[]});wname.value='';walias.value='';workshopDlg.close();save()}function addWork(wid){const w=db.workshops.find(x=>x.id===wid),sel=$('wtariff'),q=+$('wqty').value||1;let name,price;if(sel.value==='custom'){name=prompt('Trabajo')||'Trabajo';price=+(prompt('Precio unitario')||0)}else{const p=db.prices.find(x=>x.id===sel.value);name=p?.name||'Trabajo';price=+p?.value||0}w.works.push({id:uid(),name,qty:q,price,paid:false});save()}function payWork(wid,id){const x=db.workshops.find(w=>w.id===wid)?.works.find(x=>x.id===id);if(x){x.paid=true;x.paidDate=new Date().toISOString().slice(0,10);save();flash('Marcado como pagado')}}function editWork(wid,id){const w=db.workshops.find(x=>x.id===wid),x=w?.works.find(y=>y.id===id);if(!x)return;ewwid.value=wid;ewid.value=id;ewname.value=x.name||'';ewqty.value=x.qty||1;ewprice.value=x.price||0;ewpaid.checked=!!x.paid;workEditDlg.showModal()}function saveWorkEdit(){const w=db.workshops.find(x=>x.id===ewwid.value),x=w?.works.find(y=>y.id===ewid.value);if(!x)return;if(!ewname.value.trim())return flash('Falta el nombre del trabajo');x.name=ewname.value.trim();x.qty=Math.max(1,+ewqty.value||1);x.price=Math.max(0,+ewprice.value||0);const wasPaid=!!x.paid;x.paid=!!ewpaid.checked;if(x.paid&&!wasPaid)x.paidDate=new Date().toISOString().slice(0,10);if(!x.paid)delete x.paidDate;workEditDlg.close();save();flash('Trabajo actualizado')}function deleteWork(wid,id){const w=db.workshops.find(x=>x.id===wid),x=w?.works.find(y=>y.id===id);if(!w||!x)return;if(confirm('¿Borrar '+x.name+'?')){w.works=w.works.filter(y=>y.id!==id);save();flash('Trabajo borrado')}}function deleteWorkFromDialog(){const wid=ewwid.value,id=ewid.value,w=db.workshops.find(x=>x.id===wid),x=w?.works.find(y=>y.id===id);if(!w||!x)return;if(confirm('¿Borrar '+x.name+'?')){w.works=w.works.filter(y=>y.id!==id);workEditDlg.close();save();flash('Trabajo borrado')}}
 function addStock(){if(!sproduct.value.trim())return flash('Falta producto');db.stock.push({id:uid(),product:sproduct.value.trim(),size:ssize.value.trim(),qty:+sqty.value||0,price:+sprice.value||0});stockDlg.close();save()}function adjustStock(id,d){const x=db.stock.find(x=>x.id===id);x.qty=Math.max(0,(+x.qty||0)+d);save()}function addPrice(){if(!pname.value.trim())return flash('Falta concepto');const p={id:editingPriceId||uid(),type:ptype.value,provider:pprovider.value.trim(),name:pname.value.trim(),value:+pvalue.value||0};if(editingPriceId){const i=db.prices.findIndex(x=>x.id===editingPriceId);if(i>=0)db.prices[i]=p}else db.prices.push(p);editingPriceId=null;priceDlg.close();save();flash('Precio guardado')}
-function exportData(){const a=document.createElement('a'),b=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});a.href=URL.createObjectURL(b);a.download='zhockey-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}importFile.onchange=e=>{
+function exportData(){const a=document.createElement('a'),b=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});a.href=URL.createObjectURL(b);a.download='zhockey-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}
+function parseOrderImport(raw){
+  const value=JSON.parse(raw);
+  if(!value||typeof value!=='object'||value.kind!=='zhockey-order-v1'||!value.order||typeof value.order!=='object')throw new Error('not single order');
+  const src=value.order;
+  if(!String(src.client||'').trim())throw new Error('missing client');
+  const items=Array.isArray(src.items)?src.items.map(i=>({id:uid(),name:String(i.name||'').trim(),size:String(i.size||'').trim(),qty:+i.qty||0,price:+i.price||0})).filter(i=>i.name||i.size||i.qty||i.price):[];
+  return {id:uid(),client:String(src.client||'').trim(),phone:String(src.phone||'').trim(),products:String(src.products||'').trim()||items.map(i=>i.qty+' '+i.name).join(' + '),items,total:+src.total||0,paid:+src.paid||0,stage:STAGES.includes(src.stage)?src.stage:'Consulta',priority:[1,2,3].includes(+src.priority)?+src.priority:2,next:String(src.next||'').trim(),due:String(src.due||''),owner:String(src.owner||'').trim(),notes:String(src.notes||'').trim()};
+}
+importFile.onchange=e=>{
   const input=e.target,f=input.files[0];
   if(!f)return;
   input.value='';
@@ -70,9 +79,21 @@ function exportData(){const a=document.createElement('a'),b=new Blob([JSON.strin
   reader.onerror=()=>alert('No se pudo leer el archivo. Tus datos no cambiaron.');
   reader.onload=()=>{
     let next;
-    try{next=parseZhockeyBackup(reader.result)}catch{
-      alert('Este archivo no es un backup válido de Z-Hockey OS. Tus datos no cambiaron.');
-      return;
+    try{
+      next=parseZhockeyBackup(reader.result);
+    }catch{
+      try{
+        const order=parseOrderImport(reader.result);
+        if(!confirm('Agregar el pedido de '+order.client+' por '+fmt(order.total)+' a tus datos actuales? No reemplaza ni modifica lo que ya cargaste.'))return;
+        db.orders.push(order);
+        save();
+        backupDlg.close();
+        flash('Pedido agregado');
+        return;
+      }catch{
+        alert('Este archivo no es un backup ni un pedido válido de Z-Hockey OS. Tus datos no cambiaron.');
+        return;
+      }
     }
     if(!confirm('Backup de Z-Hockey OS: '+next.orders.length+' pedidos, '+next.workshops.length+' talleres y '+next.planner.length+' actividades. Importarlo reemplaza los datos de esta app. Si querés conservarlos, cancelá y exportá un backup primero. ¿Importar?'))return;
     try{applyZhockeyBackup(next)}catch{
